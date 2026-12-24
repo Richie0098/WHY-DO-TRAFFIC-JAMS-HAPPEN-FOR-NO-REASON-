@@ -1,0 +1,236 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Why Do Phantom Traffic Jams Happen? | Interactive Simulation</title>
+  <style>
+    body { font-family: 'Comic Sans MS', 'Chalkboard SE', sans-serif; background: #f8fafc; color: #1e293b; max-width: 780px; margin: 40px auto; padding: 20px; line-height: 1.6; }
+    h1 { text-align: center; font-size: 2.3em; color: #dc2626; margin-bottom: 8px; }
+    .pic { display: block; margin: 0 auto 15px auto; width: 140px; border-radius: 10px; }
+    .card { background: white; border: 4px solid #1e293b; border-radius: 12px; padding: 22px; margin-bottom: 28px; box-shadow: 6px 6px 0px #1e293b; }
+    .sim-wrap { position: relative; width: 100%; height: 380px; background: #dcfce7; border: 4px solid #1e293b; border-radius: 12px; overflow: hidden; }
+    canvas { width: 100%; height: 100%; display: block; }
+    .hud { position: absolute; top: 10px; left: 12px; background: rgba(255,255,255,0.94); padding: 6px 12px; border: 2px solid #1e293b; border-radius: 8px; font-weight: bold; font-size: 0.9em; }
+    .controls { display: grid; grid-template-columns: 1fr 1fr; gap: 15px; margin-top: 15px; background: #f1f5f9; padding: 15px; border: 3px solid #1e293b; border-radius: 10px; }
+    button { font-family: inherit; font-size: 1em; font-weight: bold; padding: 10px 14px; margin: 4px; border: 3px solid #1e293b; border-radius: 8px; background: #fde047; cursor: pointer; }
+    button:hover { background: #facc15; transform: scale(1.03); }
+    .box { margin-top: 15px; padding: 15px; background: #fef2f2; border: 3px dashed #dc2626; border-radius: 8px; font-weight: bold; }
+  </style>
+</head>
+<body>
+
+  <h1>🚗 WHY DO TRAFFIC JAMS HAPPEN FOR NO REASON? 🚦</h1>
+  <img src="car.png" alt="Cartoon Car" class="pic">
+  <p style="text-align:center;">
+    Ever been stuck in bumper-to-bumper traffic, only for it to suddenly clear up with <strong>zero accidents or roadwork</strong>? 
+    Welcome to the famous <strong>Japanese Ring-Road Experiment</strong>!
+  </p>
+
+  <!-- STAGE 1: THE RING ROAD SANDBOX -->
+  <div class="card">
+    <h2>1. Tap One Car's Brakes and Watch Chaos Spread</h2>
+    <p>
+      Below are <strong>22 cars</strong> driving smoothly in a circle with no intersections. 
+      Click <strong>"🛑 Tap Red Car's Brakes"</strong> once—then watch the shockwave travel <em>backward</em> around the loop!
+    </p>
+
+    <div class="sim-wrap">
+      <canvas id="roadCanvas"></canvas>
+      <div class="hud" id="flow-hud">Traffic Flow: 100% Smooth | Stopped Cars: 0</div>
+    </div>
+
+    <div style="text-align:center; margin-top:12px;">
+      <button onclick="tapBrakes()" style="background:#fca5a5;">🛑 Tap Red Car's Brakes (1 Second)</button>
+      <button onclick="resetRoad()">🔄 Reset Smooth Circle</button>
+    </div>
+
+    <div class="controls">
+      <div>
+        <label><strong>😴 Human Reaction Delay: <span id="delay-lbl">1.2</span>s</strong></label>
+        <input type="range" id="delay-slider" min="0.2" max="2.5" step="0.1" value="1.2" style="width:100%;" oninput="updateParams()">
+      </div>
+      <div>
+        <label><strong>🚙 Number of Cars: <span id="cars-lbl">22</span></strong></label>
+        <input type="range" id="cars-slider" min="10" max="32" value="22" style="width:100%;" oninput="resetRoad()">
+      </div>
+    </div>
+
+    <div id="sim-verdict" class="box">
+      Right now every car is spaced evenly. Tap the Red Car's brakes and watch how human reaction lag creates a "Phantom Traffic Jam"!
+    </div>
+  </div>
+
+  <!-- STAGE 2: HOW TO FIX IT (SELF-DRIVING / SMOOTH SPACING) -->
+  <div class="card">
+    <h2>2. How Do We Cure Phantom Traffic Jams?</h2>
+    <p>Try these three experiments in the simulator above to see how traffic engineers actually solve this:</p>
+    <button onclick="preset('autopilot')">🤖 Preset 1: Self-Driving Cars (0.2s Reaction)</button>
+    <button onclick="preset('rushhour')">🔥 Preset 2: Friday Rush Hour (30 Sleepy Drivers)</button>
+    <button onclick="preset('zen')">🧘 Preset 3: Zen Driver (Leave Extra Space)</button>
+    <div id="preset-box" class="box" style="background:#eff6ff; border-color:#2563eb;">
+      Click a preset above to test real-world traffic engineering solutions!
+    </div>
+  </div>
+
+  <script>
+    const canvas = document.getElementById("roadCanvas");
+    const ctx = canvas.getContext("2d");
+    function resize() { canvas.width = canvas.parentElement.clientWidth; canvas.height = 380; }
+    window.addEventListener("resize", resize); resize();
+
+    let numCars = 22;
+    let reactionLag = 1.2;
+    let cars = [];
+    let brakeTimer = 0;
+
+    function updateParams() {
+      reactionLag = Number(document.getElementById("delay-slider").value);
+      document.getElementById("delay-lbl").innerText = reactionLag.toFixed(1);
+    }
+
+    function resetRoad() {
+      numCars = Number(document.getElementById("cars-slider").value);
+      document.getElementById("cars-lbl").innerText = numCars;
+      updateParams();
+      cars = [];
+      for (let i = 0; i < numCars; i++) {
+        cars.push({
+          angle: (i / numCars) * Math.PI * 2,
+          speed: 0.016,
+          isLeader: i === 0
+        });
+      }
+      brakeTimer = 0;
+    }
+
+    function tapBrakes() {
+      brakeTimer = 45; // Red car taps brakes for ~0.75 seconds
+      document.getElementById("sim-verdict").innerHTML =
+        "🚨 WATCH THE RED BRAKE LIGHTS! Because drivers react late and brake harder than the car ahead, a backwards shockwave forms!";
+    }
+
+    function preset(type) {
+      const box = document.getElementById("preset-box");
+      if (type === "autopilot") {
+        document.getElementById("delay-slider").value = 0.2;
+        document.getElementById("cars-slider").value = 26;
+        resetRoad();
+        tapBrakes();
+        box.innerHTML = "🤖 <strong>Instant Reaction (0.2s):</strong> Watch the jam dissolve! When cars react instantly without over-braking, the shockwave vanishes.";
+      } else if (type === "rushhour") {
+        document.getElementById("delay-slider").value = 2.1;
+        document.getElementById("cars-slider").value = 30;
+        resetRoad();
+        tapBrakes();
+        box.innerHTML = "🔥 <strong>Total Gridlock!</strong> High density + slow human reaction creates an eternal stop-and-go wave that never clears!";
+      } else {
+        document.getElementById("delay-slider").value = 0.8;
+        document.getElementById("cars-slider").value = 15;
+        resetRoad();
+        tapBrakes();
+        box.innerHTML = "🧘 <strong>Buffer Space Works!</strong> Leaving a larger gap absorbs sudden braking so cars behind never have to come to a dead stop.";
+      }
+    }
+
+    function loop() {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      const cx = canvas.width / 2;
+      const cy = canvas.height / 2;
+      const trackR = 135;
+
+      // Draw Asphalt Ring Road
+      ctx.beginPath();
+      ctx.arc(cx, cy, trackR, 0, Math.PI * 2);
+      ctx.lineWidth = 44;
+      ctx.strokeStyle = "#334155";
+      ctx.stroke();
+
+      // Dashed center lane line
+      ctx.beginPath();
+      ctx.arc(cx, cy, trackR, 0, Math.PI * 2);
+      ctx.lineWidth = 2;
+      ctx.setLineDash([12, 12]);
+      ctx.strokeStyle = "#facc15";
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      const maxSpeed = 0.017;
+      const safeGap = (Math.PI * 2) / Math.max(18, numCars * 1.15);
+      let stoppedCount = 0;
+      let totalSpeed = 0;
+
+      // Update each car using Intelligent Driver Model (IDM) physics
+      for (let i = 0; i < cars.length; i++) {
+        const car = cars[i];
+        const ahead = cars[(i + 1) % cars.length];
+
+        let gap = ahead.angle - car.angle;
+        if (gap <= 0) gap += Math.PI * 2;
+
+        // Target speed based on gap to car ahead
+        let targetSpeed = maxSpeed;
+        if (gap < safeGap * 1.5) {
+          targetSpeed = maxSpeed * Math.max(0, (gap - 0.11) / (safeGap * 1.4));
+        }
+
+        // Manual brake tap on the Red Leader Car
+        if (car.isLeader && brakeTimer > 0) {
+          targetSpeed = 0.001;
+          brakeTimer--;
+        }
+
+        // Reaction lag controls how sharply drivers over-brake vs accelerate smoothly
+        const responsiveness = 0.08 / reactionLag;
+        if (targetSpeed < car.speed) {
+          car.speed += (targetSpeed - car.speed) * Math.min(0.45, responsiveness * 2.4); // Drivers slam brakes fast!
+        } else {
+          car.speed += (targetSpeed - car.speed) * responsiveness; // Drivers accelerate slowly!
+        }
+
+        car.speed = Math.max(0, Math.min(maxSpeed, car.speed));
+        car.angle = (car.angle + car.speed) % (Math.PI * 2);
+
+        if (car.speed < 0.004) stoppedCount++;
+        totalSpeed += car.speed;
+      }
+
+      // Update live HUD
+      const flowPct = Math.round((totalSpeed / (cars.length * maxSpeed)) * 100);
+      document.getElementById("flow-hud").innerText = `Traffic Flow: ${flowPct}% | Stopped Cars: ${stoppedCount}`;
+
+      // Draw Cars & Red Brake Lights
+      cars.forEach((car) => {
+        const x = cx + Math.cos(car.angle) * trackR;
+        const y = cy + Math.sin(car.angle) * trackR;
+
+        ctx.save();
+        ctx.translate(x, y);
+        ctx.rotate(car.angle + Math.PI / 2);
+
+        // Car Body (Red for leader, Yellow/Blue for others)
+        ctx.fillStyle = car.isLeader ? "#ef4444" : car.speed < 0.005 ? "#f97316" : "#38bdf8";
+        ctx.strokeStyle = "#0f172a";
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.roundRect(-8, -12, 16, 24, 4);
+        ctx.fill();
+        ctx.stroke();
+
+        // Glowing Red Brake Lights whenever slowing down!
+        if (car.speed < 0.011) {
+          ctx.fillStyle = "#ff0000";
+          ctx.fillRect(-7, 10, 5, 4);
+          ctx.fillRect(2, 10, 5, 4);
+        }
+
+        ctx.restore();
+      });
+
+      requestAnimationFrame(loop);
+    }
+
+    resetRoad();
+    loop();
+  </script>
+</body>
+</html>
